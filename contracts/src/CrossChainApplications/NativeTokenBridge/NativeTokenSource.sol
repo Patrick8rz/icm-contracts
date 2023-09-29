@@ -87,7 +87,7 @@ contract NativeTokenSource is ITeleporterReceiver, INativeTokenSource, Reentranc
     *
     * - `msg.value` must be greater than the fee amount.
     */
-    function bridgeTokens(
+    function transferToDestination(
         address recipient,
         address feeTokenContractAddress,
         uint256 feeAmount
@@ -131,7 +131,7 @@ contract NativeTokenSource is ITeleporterReceiver, INativeTokenSource, Reentranc
             })
         );
 
-        emit BridgeTokens({
+        emit TransferToDestination({
             tokenContractAddress: feeTokenContractAddress,
             teleporterMessageID: messageID,
             destinationChainID: partnerChainID,
