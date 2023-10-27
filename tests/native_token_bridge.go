@@ -137,14 +137,14 @@ func NativeTokenBridge() {
 		// Check intermediate balance, no tokens should be minted because we haven't collateralized
 		bal, err = subnetB.WSClient.BalanceAt(ctx, tokenReceiverAddress, nil)
 		Expect(err).Should(BeNil())
-		Expect(bal.Uint64()).Should(Equal(uint64(0)))
+		Expect(bal.Uint64()).Should(BeZero())
 	}
 
-	{ // Transfer tokens B -> A
+	{  // Fail to Transfer tokens B -> A because bridge is not collateralized
 		// Check starting balance is 0
 		bal, err := subnetA.WSClient.BalanceAt(ctx, tokenReceiverAddress, nil)
 		Expect(err).Should(BeNil())
-		Expect(bal.Uint64()).Should(Equal(common.Big0.Uint64()))
+		Expect(bal.Uint64()).Should(BeZero())
 
 		transactor, err := bind.NewKeyedTransactorWithChainID(nativeTokenBridgeDeployerPK, subnetB.ChainID)
 		Expect(err).Should(BeNil())
@@ -157,14 +157,14 @@ func NativeTokenBridge() {
 		// Check we should fail to send because we're not collateralized
 		bal, err = subnetA.WSClient.BalanceAt(ctx, tokenReceiverAddress, nil)
 		Expect(err).Should(BeNil())
-		Expect(bal.Uint64()).Should(Equal(uint64(0)))
+		Expect(bal.Uint64()).Should(BeZero())
 	}
 
 	{ // Transfer more tokens A -> B to collateralize the bridge
 		// Check starting balance is 0
 		bal, err := subnetB.WSClient.BalanceAt(ctx, tokenReceiverAddress, nil)
 		Expect(err).Should(BeNil())
-		Expect(bal.Uint64()).Should(Equal(common.Big0.Uint64()))
+		Expect(bal.Uint64()).Should(BeZero())
 
 		sendTokensToDestination(valueToSend2, nativeTokenBridgeDeployerPK, tokenReceiverAddress)
 
