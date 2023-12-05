@@ -14,8 +14,6 @@ contract NativeTokenSourceTest is Test {
         0x644E5b7c5D4Bc8073732CEa72c66e0BB90dFC00f;
     address public constant WARP_PRECOMPILE_ADDRESS =
         address(0x0200000000000000000000000000000000000005);
-    address public constant NATIVE_MINTER_PRECOMPILE_ADDRESS =
-        address(0x0200000000000000000000000000000000000001);
     bytes32 private constant _MOCK_BLOCKCHAIN_ID = bytes32(uint256(123456));
     bytes32 private constant _DEFAULT_OTHER_CHAIN_ID =
         bytes32(
