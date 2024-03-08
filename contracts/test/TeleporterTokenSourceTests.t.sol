@@ -134,6 +134,14 @@ contract TeleporterTokenSourceTest is Test {
      * Receive tokens unit tests
      */
 
+    function testReceivedInvalidMessage() public {
+        vm.expectRevert();
+        vm.prank(MOCK_TELEPORTER_MESSENGER_ADDRESS);
+        app.receiveTeleporterMessage(
+            DEFAULT_DESTINATION_BLOCKCHAIN_ID, DEFAULT_DESTINATION_ADDRESS, bytes("test")
+        );
+    }
+
     function testInsufficientBridgeBalance() public {
         vm.expectRevert(_formatTokenSourceErrorMessage("insufficient bridge balance"));
         vm.prank(MOCK_TELEPORTER_MESSENGER_ADDRESS);
@@ -243,14 +251,8 @@ contract TeleporterTokenSourceTest is Test {
 
     function _sendSuccess(uint256 amount, uint256 feeAmount) internal {
         uint256 bridgedAmount = amount - feeAmount;
-        SendTokensInput memory input = SendTokensInput({
-            destinationBlockchainID: DEFAULT_DESTINATION_BLOCKCHAIN_ID,
-            destinationBridgeAddress: DEFAULT_DESTINATION_ADDRESS,
-            recipient: DEFAULT_RECIPIENT_ADDRESS,
-            primaryFee: feeAmount,
-            secondaryFee: 0,
-            allowedRelayerAddresses: new address[](0)
-        });
+        SendTokensInput memory input = _createDefaultSendTokensInput();
+        input.primaryFee = feeAmount;
 
         _checkExpectedTeleporterCalls(input, bridgedAmount);
 
