@@ -2,11 +2,9 @@ package flows
 
 import (
 	"context"
-	"crypto/ecdsa"
 	"math/big"
 
 	"github.com/ava-labs/subnet-evm/accounts/abi/bind"
-	erc20destination "github.com/ava-labs/teleporter-token-bridge/abi-bindings/go/ERC20Destination"
 	erc20source "github.com/ava-labs/teleporter-token-bridge/abi-bindings/go/ERC20Source"
 	"github.com/ava-labs/teleporter-token-bridge/tests/utils"
 	"github.com/ava-labs/teleporter/tests/interfaces"
@@ -123,7 +121,7 @@ func ERC20SourceMultihop(network interfaces.Network) {
 	Expect(balance).Should(Equal(bridgedAmount))
 
 	// Multihop transfer to Subnet B
-	sendERC20MultihopAndVerify(
+	utils.SendERC20MultihopAndVerify(
 		ctx,
 		network,
 		fundedKey,
@@ -140,7 +138,7 @@ func ERC20SourceMultihop(network interfaces.Network) {
 	)
 
 	// Multihop transfer back to Subnet A
-	sendERC20MultihopAndVerify(
+	utils.SendERC20MultihopAndVerify(
 		ctx,
 		network,
 		fundedKey,
@@ -155,74 +153,4 @@ func ERC20SourceMultihop(network interfaces.Network) {
 		cChainInfo,
 		bridgedAmount,
 	)
-}
-
-func sendERC20MultihopAndVerify(
-	ctx context.Context,
-	network interfaces.Network,
-	fundedKey *ecdsa.PrivateKey,
-	recipientKey *ecdsa.PrivateKey,
-	recipientAddress common.Address,
-	fromSubnet interfaces.SubnetTestInfo,
-	fromBridge *erc20destination.ERC20Destination,
-	fromBridgeAddress common.Address,
-	toSubnet interfaces.SubnetTestInfo,
-	toBridge *erc20destination.ERC20Destination,
-	toBridgeAddress common.Address,
-	cChainInfo interfaces.SubnetTestInfo,
-	bridgedAmount *big.Int,
-) {
-	teleporterUtils.SendNativeTransfer(
-		ctx,
-		fromSubnet,
-		fundedKey,
-		recipientAddress,
-		big.NewInt(1e18),
-	)
-	input := erc20destination.SendTokensInput{
-		DestinationBlockchainID:  toSubnet.BlockchainID,
-		DestinationBridgeAddress: toBridgeAddress,
-		Recipient:                recipientAddress,
-		PrimaryFee:               big.NewInt(0),
-		SecondaryFee:             big.NewInt(0),
-		AllowedRelayerAddresses:  []common.Address{},
-	}
-
-	receipt, bridgedAmount := utils.SendERC20Destination(
-		ctx,
-		fromSubnet,
-		fromBridge,
-		fromBridgeAddress,
-		input,
-		bridgedAmount,
-		recipientKey,
-	)
-
-	receipt = network.RelayMessage(
-		ctx,
-		receipt,
-		fromSubnet,
-		cChainInfo,
-		true,
-	)
-
-	receipt = network.RelayMessage(
-		ctx,
-		receipt,
-		cChainInfo,
-		toSubnet,
-		true,
-	)
-
-	utils.CheckERC20DestinationWithdrawal(
-		ctx,
-		toBridge,
-		receipt,
-		recipientAddress,
-		bridgedAmount,
-	)
-
-	balance, err := toBridge.BalanceOf(&bind.CallOpts{}, recipientAddress)
-	Expect(err).Should(BeNil())
-	Expect(balance).Should(Equal(bridgedAmount))
 }
