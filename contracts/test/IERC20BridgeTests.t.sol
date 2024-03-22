@@ -21,52 +21,9 @@ abstract contract IERC20BridgeTest is ITeleporterTokenBridgeTest {
 
     IERC20Bridge public erc20Bridge;
 
-    // constructor(IERC20Bridge _app, IERC20 _feeToken) {
-    //     erc20Bridge = _app;
-    //     feeToken = _feeToken;
-    // }
-
-    // function setUp() public virtual override {
-    //     super.setUp();
-    // }
-
-    function testZeroDestinationBridge() public {
-        SendTokensInput memory input = _createDefaultSendTokensInput();
-        input.destinationBridgeAddress = address(0);
-        vm.expectRevert(_formatErrorMessage("zero destination bridge address"));
-        erc20Bridge.send(input, 0);
-    }
-
-    function testZeroRecipient() public {
-        SendTokensInput memory input = _createDefaultSendTokensInput();
-        input.recipient = address(0);
-        vm.expectRevert(_formatErrorMessage("zero recipient address"));
-        erc20Bridge.send(input, 0);
-    }
-
     function testZeroSendAmount() public {
         vm.expectRevert("SafeERC20TransferFrom: balance not increased");
-        erc20Bridge.send(_createDefaultSendTokensInput(), 0);
-    }
-
-    function testInsufficientAmountToCoverFees() public {
-        SendTokensInput memory input = _createDefaultSendTokensInput();
-        input.primaryFee = 1;
-        feeToken.safeIncreaseAllowance(address(erc20Bridge), input.primaryFee);
-        vm.expectRevert(_formatErrorMessage("insufficient amount to cover fees"));
-        erc20Bridge.send(input, input.primaryFee);
-    }
-
-    function testSendWithFees() public {
-        uint256 amount = 2;
-        uint256 primaryFee = 1;
-        _sendSuccess(amount, primaryFee);
-    }
-
-    function testSendNoFees() public {
-        uint256 amount = 2;
-        uint256 primaryFee = 0;
-        _sendSuccess(amount, primaryFee);
+        _send(_createDefaultSendTokensInput(), 0);
     }
 
     function _send(SendTokensInput memory input, uint256 amount) internal virtual override {
