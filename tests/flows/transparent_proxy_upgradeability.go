@@ -5,8 +5,8 @@ import (
 	"math/big"
 
 	"github.com/ava-labs/subnet-evm/accounts/abi/bind"
-	erc20tokenhub "github.com/ava-labs/teleporter-token-bridge/abi-bindings/go/TokenHub/ERC20TokenHub"
-	erc20tokenspoke "github.com/ava-labs/teleporter-token-bridge/abi-bindings/go/TokenSpoke/ERC20TokenSpoke"
+	erc20tokenhome "github.com/ava-labs/teleporter-token-bridge/abi-bindings/go/TokenHome/ERC20TokenHome"
+	erc20tokenremote "github.com/ava-labs/teleporter-token-bridge/abi-bindings/go/TokenRemote/ERC20TokenRemote"
 	"github.com/ava-labs/teleporter-token-bridge/tests/utils"
 	"github.com/ava-labs/teleporter/tests/interfaces"
 	teleporterUtils "github.com/ava-labs/teleporter/tests/utils"
@@ -26,7 +26,7 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 		ctx,
 		fundedKey,
 		cChainInfo,
-		erc20TokenHubDecimals,
+		erc20TokenHomeDecimals,
 	)
 
 	tokenName, err := exampleERC20.Name(&bind.CallOpts{})
@@ -36,8 +36,8 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 	tokenDecimals, err := exampleERC20.Decimals(&bind.CallOpts{})
 	Expect(err).Should(BeNil())
 
-	// Deploy the ERC20TokenHub logic contract on primary network
-	erc20TokenHubAddress, proxyAdmin, erc20TokenHub := utils.DeployERC20TokenHub(
+	// Deploy the ERC20TokenHome logic contract on primary network
+	erc20TokenHomeAddress, proxyAdmin, erc20TokenHome := utils.DeployERC20TokenHome(
 		ctx,
 		fundedKey,
 		cChainInfo,
@@ -46,27 +46,27 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 		tokenDecimals,
 	)
 
-	// Deploy the ERC20TokenSpoke contract on Subnet A
-	erc20TokenSpokeAddress, erc20TokenSpoke := utils.DeployERC20TokenSpoke(
+	// Deploy the ERC20TokenRemote contract on Subnet A
+	erc20TokenRemoteAddress, erc20TokenRemote := utils.DeployERC20TokenRemote(
 		ctx,
 		fundedKey,
 		subnetAInfo,
 		fundedAddress,
 		cChainInfo.BlockchainID,
-		erc20TokenHubAddress,
+		erc20TokenHomeAddress,
 		tokenDecimals,
 		tokenName,
 		tokenSymbol,
 		tokenDecimals,
 	)
 
-	utils.RegisterERC20TokenSpokeOnHub(
+	utils.RegisterERC20TokenRemoteOnHome(
 		ctx,
 		network,
 		cChainInfo,
-		erc20TokenHubAddress,
+		erc20TokenHomeAddress,
 		subnetAInfo,
-		erc20TokenSpokeAddress,
+		erc20TokenRemoteAddress,
 	)
 
 	// Send a bridge transfer from primary network to Subnet A
@@ -75,9 +75,9 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 	Expect(err).Should(BeNil())
 	recipientAddress := crypto.PubkeyToAddress(recipientKey.PublicKey)
 
-	input := erc20tokenhub.SendTokensInput{
+	input := erc20tokenhome.SendTokensInput{
 		DestinationBlockchainID:  subnetAInfo.BlockchainID,
-		DestinationBridgeAddress: erc20TokenSpokeAddress,
+		DestinationBridgeAddress: erc20TokenRemoteAddress,
 		Recipient:                recipientAddress,
 		PrimaryFeeTokenAddress:   exampleERC20Address,
 		PrimaryFee:               big.NewInt(1e18),
@@ -86,11 +86,11 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 	}
 	amount := new(big.Int).Mul(big.NewInt(1e18), big.NewInt(13))
 
-	receipt, bridgedAmount := utils.SendERC20TokenHub(
+	receipt, bridgedAmount := utils.SendERC20TokenHome(
 		ctx,
 		cChainInfo,
-		erc20TokenHub,
-		erc20TokenHubAddress,
+		erc20TokenHome,
+		erc20TokenHomeAddress,
 		exampleERC20,
 		input,
 		amount,
@@ -106,27 +106,27 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 		true,
 	)
 
-	utils.CheckERC20TokenSpokeWithdrawal(
+	utils.CheckERC20TokenRemoteWithdrawal(
 		ctx,
-		erc20TokenSpoke,
+		erc20TokenRemote,
 		receipt,
 		recipientAddress,
 		bridgedAmount,
 	)
 
 	// Check that the recipient received the tokens
-	balance, err := erc20TokenSpoke.BalanceOf(&bind.CallOpts{}, recipientAddress)
+	balance, err := erc20TokenRemote.BalanceOf(&bind.CallOpts{}, recipientAddress)
 	Expect(err).Should(BeNil())
 	Expect(balance).Should(Equal(bridgedAmount))
 
-	// Deploy a new ERC20TokenHub logic contract on primary network
+	// Deploy a new ERC20TokenHome logic contract on primary network
 	opts, err := bind.NewKeyedTransactorWithChainID(
 		fundedKey,
 		cChainInfo.EVMChainID,
 	)
 	Expect(err).Should(BeNil())
 
-	newLogic, tx, _, err := erc20tokenhub.DeployERC20TokenHub(
+	newLogic, tx, _, err := erc20tokenhome.DeployERC20TokenHome(
 		opts,
 		cChainInfo.RPCClient,
 	)
@@ -139,7 +139,7 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 		cChainInfo.EVMChainID,
 	)
 	Expect(err).Should(BeNil())
-	tx, err = proxyAdmin.Upgrade(opts, erc20TokenHubAddress, newLogic)
+	tx, err = proxyAdmin.Upgrade(opts, erc20TokenHomeAddress, newLogic)
 	Expect(err).Should(BeNil())
 	teleporterUtils.WaitForTransactionSuccess(ctx, cChainInfo, tx.Hash())
 
@@ -151,21 +151,21 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 		recipientAddress,
 		big.NewInt(1e18),
 	)
-	inputB := erc20tokenspoke.SendTokensInput{
+	inputB := erc20tokenremote.SendTokensInput{
 		DestinationBlockchainID:  cChainInfo.BlockchainID,
-		DestinationBridgeAddress: erc20TokenHubAddress,
+		DestinationBridgeAddress: erc20TokenHomeAddress,
 		Recipient:                recipientAddress,
-		PrimaryFeeTokenAddress:   erc20TokenSpokeAddress,
+		PrimaryFeeTokenAddress:   erc20TokenRemoteAddress,
 		PrimaryFee:               big.NewInt(1e10),
 		SecondaryFee:             big.NewInt(0),
 		RequiredGasLimit:         utils.DefaultERC20RequiredGas,
 	}
 
-	receipt, bridgedAmount = utils.SendERC20TokenSpoke(
+	receipt, bridgedAmount = utils.SendERC20TokenRemote(
 		ctx,
 		subnetAInfo,
-		erc20TokenSpoke,
-		erc20TokenSpokeAddress,
+		erc20TokenRemote,
+		erc20TokenRemoteAddress,
 		inputB,
 		teleporterUtils.BigIntSub(bridgedAmount, inputB.PrimaryFee),
 		recipientKey,
@@ -180,9 +180,9 @@ func TransparentUpgradeableProxy(network interfaces.Network) {
 	)
 
 	// Check that the bridge transfer was successful, and expected balances are correct
-	utils.CheckERC20TokenHubWithdrawal(
+	utils.CheckERC20TokenHomeWithdrawal(
 		ctx,
-		erc20TokenHubAddress,
+		erc20TokenHomeAddress,
 		exampleERC20,
 		receipt,
 		recipientAddress,
