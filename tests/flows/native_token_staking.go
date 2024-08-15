@@ -100,7 +100,7 @@ func NativeTokenStakingManager(network interfaces.LocalNetwork) {
 		)
 
 		// Deliver the Warp message to the subnet
-		receipt = utils.CallCompleteValidatorRegistration(
+		receipt = utils.CallNativeCompleteValidatorRegistration(
 			fundedKey,
 			subnetAInfo,
 			stakingManagerContractAddress,
@@ -119,7 +119,7 @@ func NativeTokenStakingManager(network interfaces.LocalNetwork) {
 	// Delist the validator
 	//
 	{
-		receipt := utils.CallInitializeEndValidation(
+		receipt := utils.CallNativeInitializeEndValidation(
 			fundedKey,
 			subnetAInfo,
 			stakingManager,
@@ -163,7 +163,7 @@ func NativeTokenStakingManager(network interfaces.LocalNetwork) {
 		)
 
 		// Deliver the Warp message to the subnet
-		receipt = utils.CallCompleteEndValidation(
+		receipt = utils.CallNativeCompleteEndValidation(
 			fundedKey,
 			subnetAInfo,
 			stakingManagerContractAddress,
