@@ -83,7 +83,6 @@ func ERC20TokenStakingManager(network interfaces.LocalNetwork) {
 		signedWarpMessage := network.ConstructSignedWarpMessage(context.Background(), receipt, subnetAInfo, pChainInfo)
 
 		// Validate the Warp message, (this will be done on the P-Chain in the future)
-		// Validate the Warp message, (this will be done on the P-Chain in the future)
 		utils.ValidateRegisterSubnetValidatorMessage(
 			signedWarpMessage,
 			nodeID,
