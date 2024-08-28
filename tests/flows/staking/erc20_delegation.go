@@ -204,7 +204,7 @@ func ERC20Delegation(network interfaces.LocalNetwork) {
 		utils.ValidateSetSubnetValidatorWeightMessage(signedWarpMessage, validationID, validatorWeight, 2)
 
 		// Construct a SubnetValidatorWeightUpdateMessage Warp message from the P-Chain
-		signeMessage := utils.ConstructSubnetValidatorWeightUpdateMessage(
+		signedMessage := utils.ConstructSubnetValidatorWeightUpdateMessage(
 			validationID,
 			nonce,
 			validatorWeight,
@@ -220,7 +220,7 @@ func ERC20Delegation(network interfaces.LocalNetwork) {
 			fundedAddress,
 			subnetAInfo,
 			stakingManagerAddress,
-			signeMessage,
+			signedMessage,
 		)
 
 		// Check that the delegator has been delisted from the staking contract
