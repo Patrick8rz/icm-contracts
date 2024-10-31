@@ -1,7 +1,7 @@
 // Copyright (C) 2023, Ava Labs, Inc. All rights reserved.
 // See the file LICENSE for licensing terms.
 
-package tests
+package teleporter_test
 
 import (
 	"context"
@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ava-labs/teleporter/tests/flows"
+	teleporterFlows "github.com/ava-labs/teleporter/tests/flows/teleporter"
+	registryFlows "github.com/ava-labs/teleporter/tests/flows/teleporter/registry"
 	localnetwork "github.com/ava-labs/teleporter/tests/network"
+	"github.com/ava-labs/teleporter/tests/utils"
 	deploymentUtils "github.com/ava-labs/teleporter/utils/deployment-utils"
 	"github.com/ethereum/go-ethereum/log"
 	"github.com/onsi/ginkgo/v2"
@@ -25,11 +27,15 @@ const (
 	upgradabilityLabel       = "upgradability"
 	utilsLabel               = "utils"
 	validatorSetSigLabel     = "ValidatorSetSig"
+	validatorManagerLabel    = "ValidatorManager"
 )
 
-var LocalNetworkInstance *localnetwork.LocalNetwork
+var (
+	LocalNetworkInstance *localnetwork.LocalNetwork
+	TeleporterInfo       utils.TeleporterTestInfo
+)
 
-func TestE2E(t *testing.T) {
+func TestTeleporter(t *testing.T) {
 	if os.Getenv("RUN_E2E") == "" {
 		t.Skip("Environment variable RUN_E2E not set; skipping E2E tests")
 	}
@@ -55,6 +61,7 @@ var _ = ginkgo.BeforeSuite(func() {
 	// Create the local network instance
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
+
 	LocalNetworkInstance = localnetwork.NewLocalNetwork(
 		ctx,
 		"teleporter-test-local-network",
@@ -79,32 +86,32 @@ var _ = ginkgo.BeforeSuite(func() {
 		},
 		2,
 	)
+	TeleporterInfo = utils.NewTeleporterTestInfo(LocalNetworkInstance.GetAllSubnetsInfo())
 	log.Info("Started local network")
 
 	// Only need to deploy Teleporter on the C-Chain since it is included in the genesis of the subnet chains.
 	_, fundedKey := LocalNetworkInstance.GetFundedAccountInfo()
-	LocalNetworkInstance.DeployTeleporterContractToCChain(
+	TeleporterInfo.DeployTeleporterMessenger(
+		ctx,
+		LocalNetworkInstance.GetPrimaryNetworkInfo(),
 		teleporterDeployerTransaction,
 		teleporterDeployerAddress,
 		teleporterContractAddress,
 		fundedKey,
 	)
-	LocalNetworkInstance.SetTeleporterContractAddress(teleporterContractAddress)
 
-	// Deploy the Teleporter registry contracts to all subnets and the C-Chain.
-	LocalNetworkInstance.DeployTeleporterRegistryContracts(teleporterContractAddress, fundedKey)
-
-	ginkgo.AddReportEntry(
-		"network directory with node logs & configs; useful in the case of failures",
-		LocalNetworkInstance.Dir(),
-		ginkgo.ReportEntryVisibilityFailureOrVerbose,
-	)
+	for _, subnet := range LocalNetworkInstance.GetAllSubnetsInfo() {
+		TeleporterInfo.SetTeleporter(teleporterContractAddress, subnet)
+		TeleporterInfo.InitializeBlockchainID(subnet, fundedKey)
+		TeleporterInfo.DeployTeleporterRegistry(subnet, fundedKey)
+	}
 
 	log.Info("Set up ginkgo before suite")
 })
 
 var _ = ginkgo.AfterSuite(func() {
 	LocalNetworkInstance.TearDownNetwork()
+	LocalNetworkInstance = nil
 })
 
 var _ = ginkgo.Describe("[Teleporter integration tests]", func() {
@@ -112,91 +119,83 @@ var _ = ginkgo.Describe("[Teleporter integration tests]", func() {
 	ginkgo.It("Send a message from Subnet A to Subnet B, and one from B to A",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.BasicSendReceive(LocalNetworkInstance)
+			teleporterFlows.BasicSendReceive(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Deliver to the wrong chain",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.DeliverToWrongChain(LocalNetworkInstance)
+			teleporterFlows.DeliverToWrongChain(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Deliver to non-existent contract",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.DeliverToNonExistentContract(LocalNetworkInstance)
+			teleporterFlows.DeliverToNonExistentContract(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Retry successful execution",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.RetrySuccessfulExecution(LocalNetworkInstance)
+			teleporterFlows.RetrySuccessfulExecution(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Unallowed relayer",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.UnallowedRelayer(LocalNetworkInstance)
+			teleporterFlows.UnallowedRelayer(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Relay message twice",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.RelayMessageTwice(LocalNetworkInstance)
+			teleporterFlows.RelayMessageTwice(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Add additional fee amount",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.AddFeeAmount(LocalNetworkInstance)
+			teleporterFlows.AddFeeAmount(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Send specific receipts",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.SendSpecificReceipts(LocalNetworkInstance)
+			teleporterFlows.SendSpecificReceipts(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Insufficient gas",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.InsufficientGas(LocalNetworkInstance)
+			teleporterFlows.InsufficientGas(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Resubmit altered message",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.ResubmitAlteredMessage(LocalNetworkInstance)
-		})
-	ginkgo.It("Check upgrade access",
-		ginkgo.Label(upgradabilityLabel),
-		func() {
-			flows.CheckUpgradeAccess(LocalNetworkInstance)
-		})
-	ginkgo.It("Pause and Unpause Teleporter",
-		ginkgo.Label(upgradabilityLabel),
-		func() {
-			flows.PauseTeleporter(LocalNetworkInstance)
+			teleporterFlows.ResubmitAlteredMessage(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Calculate Teleporter message IDs",
 		ginkgo.Label(utilsLabel),
 		func() {
-			flows.CalculateMessageID(LocalNetworkInstance)
+			teleporterFlows.CalculateMessageID(LocalNetworkInstance, TeleporterInfo)
 		})
-
-	// The following tests require special behavior by the relayer, so we only run them on a local network
 	ginkgo.It("Relayer modifies message",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.RelayerModifiesMessage(LocalNetworkInstance)
-		})
-	ginkgo.It("Teleporter registry",
-		ginkgo.Label(upgradabilityLabel),
-		func() {
-			flows.TeleporterRegistry(LocalNetworkInstance)
-		})
-	ginkgo.It("Deliver ValidatorSetSig signed message",
-		ginkgo.Label(validatorSetSigLabel),
-		func() {
-			flows.ValidatorSetSig(LocalNetworkInstance)
+			teleporterFlows.RelayerModifiesMessage(LocalNetworkInstance, TeleporterInfo)
 		})
 	ginkgo.It("Validator churn",
 		ginkgo.Label(teleporterMessengerLabel),
 		func() {
-			flows.ValidatorChurn(LocalNetworkInstance)
+			teleporterFlows.ValidatorChurn(LocalNetworkInstance, TeleporterInfo)
 		})
-	// Since the validator churn test modifies the network topology, we put it last for now.
-	// It should not affect the other tests, but we get some errors if we run it before the other tests.
-	// TODO: we should fix this so that the order of the tests does not matter.
+
+	// Teleporter Registry tests
+	ginkgo.It("Teleporter registry",
+		ginkgo.Label(upgradabilityLabel),
+		func() {
+			registryFlows.TeleporterRegistry(LocalNetworkInstance, TeleporterInfo)
+		})
+	ginkgo.It("Check upgrade access",
+		ginkgo.Label(upgradabilityLabel),
+		func() {
+			registryFlows.CheckUpgradeAccess(LocalNetworkInstance, TeleporterInfo)
+		})
+	ginkgo.It("Pause and Unpause Teleporter",
+		ginkgo.Label(upgradabilityLabel),
+		func() {
+			registryFlows.PauseTeleporter(LocalNetworkInstance, TeleporterInfo)
+		})
 })
